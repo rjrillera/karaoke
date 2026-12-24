@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Karaoke Night</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:15px system-ui,sans-serif;background:#120b24;color:#f4f0ff;height:100vh;display:grid;grid-template-columns:minmax(300px,380px) 1fr;overflow:hidden}
+aside{background:#1c1235;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:0}
+main{padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
+h1{font-size:20px;color:#ff5fa8}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#b7a9d9}
+input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid #43306e;background:#120b24;color:inherit;font:inherit}
+button{border:0;border-radius:8px;padding:8px 12px;background:#33235c;color:inherit;font:inherit;cursor:pointer}
+button:hover{filter:brightness(1.3)}
+button.hot{background:#e0357f}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip.on{background:#e0357f}
+.list{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:8px}
+#results{flex:1}
+.item{display:flex;gap:10px;background:#261a47;border-radius:10px;padding:8px;align-items:center}
+.item img{width:96px;height:54px;object-fit:cover;border-radius:6px}
+.info{flex:1;min-width:0}
+.title{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sub{font-size:12px;color:#b7a9d9}
+#stage{position:relative;flex:1;min-height:200px;background:#000;border-radius:12px;overflow:hidden}
+#stage iframe{width:100%;height:100%;border:0}
+#cover{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:20px;background:radial-gradient(#2d1b5e,#0a0615)}
+#cover b{font-size:clamp(22px,3.5vw,44px)}
+#cover[hidden]{display:none}
+#stage:fullscreen{border-radius:0}
+#queue{max-height:30vh}
+.num{font-size:20px;font-weight:700;color:#ff5fa8;width:28px;text-align:center}
+@media(max-width:760px){body{grid-template-columns:1fr;height:auto;overflow:auto}#results{max-height:50vh}#stage{aspect-ratio:16/9;flex:none}}
+</style></head><body>
+<aside>
+  <h1>🎤 Karaoke Night</h1>
+  <input id="singer" placeholder="Singer's name (optional)">
+  <form id="form" class="row" style="flex-wrap:nowrap">
+    <input id="q" placeholder="Song title or artist, or paste a YouTube link">
+    <button class="hot">Search</button>
+  </form>
+  <div class="row" id="chips"></div>
+  <form id="keyform" class="row" style="flex-wrap:nowrap" hidden>
+    <input id="key" type="password" placeholder="Paste your YouTube API key" autocomplete="off"><button>Save</button>
+  </form>
+  <button id="changekey" type="button">🔑 Change API key</button>
+  <div class="sub" id="status"></div>
+  <div class="list" id="results"></div>
+</aside>
+<main>
+  <div id="stage"><div id="player"></div><div id="cover"></div></div>
+  <div class="row">
+    <div class="info"><div class="title" id="nowTitle">Nothing playing</div><div class="sub" id="nowSub"></div></div>
+    <button id="pause">⏯ Play/Pause</button>
+    <button id="restart">⏮ Restart</button>
+    <button id="skip">⏭ Skip</button>
+    <button id="full">⛶ Full screen</button>
+  </div>
+  <h2 id="qhead">Reserved songs</h2>
+  <div class="list" id="queue"></div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+function load(k, d){ try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }
+function save(){ try { localStorage.setItem('queue', JSON.stringify(queue)); localStorage.setItem('now', JSON.stringify(now)) } catch {} }
+let queue = load('queue', []), now = load('now', null), player, ready = false, timer = null, source = '';
+if (now) { queue.unshift(now); now = null; }   // after a reload, the unfinished song goes back to the front
+
+let apiKey = load('apiKey', '');
+const askKey = () => { $('#keyform').hidden = false; $('#changekey').hidden = true };
+if (apiKey) $('#keyform').hidden = true; else askKey();
+$('#changekey').onclick = askKey;
+$('#keyform').onsubmit = e => {
+  e.preventDefault();
+  const v = $('#key').value.trim(); if (!v) return;
+  apiKey = v; try { localStorage.setItem('apiKey', JSON.stringify(v)) } catch {}
+  $('#key').value = ''; $('#keyform').hidden = true; $('#changekey').hidden = false; $('#status').textContent = 'Key saved in this browser.';
+};
+async function api(path, params){
+  if (!apiKey) { askKey(); throw new Error('add your API key first') }
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/${path}?` + new URLSearchParams({...params, key: apiKey}));
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message.replace(/<[^>]*>/g, ''));
+  return data;
+}
+const decode = s => new DOMParser().parseFromString(s, 'text/html').documentElement.textContent;
+
+function el(tag, props = {}, ...kids){ const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+function btn(label, fn, cls = ''){ return el('button', {type:'button', textContent:label, onclick:fn, className:cls}) }
+function thumb(id){ return el('img', {src:`https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt:''}) }
+
+[['','All'],['Sing King','Sing King'],['KaraFun','KaraFun']].forEach(([value, label]) => {
+  const b = btn(label, () => {
+    source = value;
+    document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
+    if ($('#q').value.trim()) search();
+  }, 'chip' + (value === '' ? ' on' : ''));
+  $('#chips').append(b);
+});
+
+function linkId(s){ const m = s.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/); return m && m[1] }
+
+async function search(){
+  const q = $('#q').value.trim();
+  if (!q) return;
+  const id = linkId(q);
+  if (id) {
+    let title = 'YouTube video ' + id, channel = '';
+    try { const s = (await api('videos', {part:'snippet', id})).items[0].snippet; title = s.title; channel = s.channelTitle } catch {}
+    show([{id, title, channel, length:''}]);
+    return;
+  }
+  $('#status').textContent = 'Searching…';
+  $('#results').replaceChildren();
+  try {
+    const data = await api('search', {part:'snippet', type:'video', videoEmbeddable:'true', maxResults:'20', q:`${q} ${source} karaoke`});
+    show(data.items.map(v => ({id:v.id.videoId, title:decode(v.snippet.title), channel:decode(v.snippet.channelTitle), length:''})));
+  } catch (e) {
+    const link = el('a', {href:'https://www.youtube.com/results?search_query=' + encodeURIComponent(q + ' karaoke'), target:'_blank', textContent:'Search on YouTube', style:'color:#ff8fc2'});
+    $('#status').replaceChildren(`Search failed (${e.message}). `, link, ', then paste the video link above.');
+  }
+}
+
+function show(items){
+  $('#status').textContent = items.length ? '' : 'No results.';
+  $('#results').replaceChildren(...items.map(song => {
+    const reserve = first => {
+      const entry = {...song, singer: $('#singer').value.trim()};
+      first ? queue.unshift(entry) : queue.push(entry);
+      $('#status').textContent = `Reserved: ${song.title}`;
+      render();
+      if (!now && !timer) next();
+    };
+    return el('div', {className:'item'}, thumb(song.id),
+      el('div', {className:'info'},
+        el('div', {className:'title', textContent:song.title}),
+        el('div', {className:'sub', textContent:[song.channel, song.length].filter(Boolean).join(' • ')}),
+        el('div', {className:'row'}, btn('+ Reserve', () => reserve(false), 'hot'), btn('Play next', () => reserve(true)))));
+  }));
+}
+
+function move(i, d){ const j = i + d; if (j < 0 || j >= queue.length) return; [queue[i], queue[j]] = [queue[j], queue[i]]; render() }
+
+function render(){
+  save();
+  $('#qhead').textContent = `Reserved songs (${queue.length})`;
+  $('#queue').replaceChildren(...queue.map((s, i) => el('div', {className:'item'},
+    el('div', {className:'num', textContent:i + 1}), thumb(s.id),
+    el('div', {className:'info'}, el('div', {className:'title', textContent:s.title}), el('div', {className:'sub', textContent:s.singer ? '🎤 ' + s.singer : ''})),
+    btn('↑', () => move(i, -1)), btn('↓', () => move(i, 1)), btn('✕', () => { queue.splice(i, 1); render() }))));
+  $('#nowTitle').textContent = now ? now.title : 'Nothing playing';
+  $('#nowSub').textContent = now && now.singer ? '🎤 ' + now.singer : '';
+}
+
+function cover(...kids){ const c = $('#cover'); c.hidden = !kids.length; c.replaceChildren(...kids) }
+function idle(){ cover(el('b', {textContent:'Reserve a song to start 🎶'})) }
+
+function next(){
+  clearInterval(timer); timer = null;
+  if (ready) player.stopVideo();
+  now = null;
+  const song = queue[0];
+  if (!song) { render(); idle(); return }
+  render();
+  let left = 5;
+  const count = el('div');
+  const start = () => {
+    clearInterval(timer); timer = null;
+    const i = queue.indexOf(song);
+    if (i < 0) return next();           // removed during the countdown
+    if (!ready) { cover(el('b', {textContent:'Player is still loading…'}), btn('▶ Start', start, 'hot')); return }
+    queue.splice(i, 1); now = song; render(); cover();
+    player.loadVideoById(song.id);
+  };
+  const tick = () => { count.textContent = `Starting in ${left}…`; if (left-- <= 0) start() };
+  cover(el('div', {textContent:'Next up'}), el('b', {textContent:song.title}),
+        el('div', {textContent:song.singer ? '🎤 ' + song.singer : ''}), count, btn('▶ Start now', start, 'hot'));
+  tick(); timer = setInterval(tick, 1000);
+}
+
+function blocked(){
+  if (!now) return;
+  const id = now.id;
+  cover(el('b', {textContent:"This video can't play inside the app"}),
+        el('div', {textContent:'Its owner may have turned off embedding. Try another version.'}),
+        btn('Open on YouTube', () => window.open('https://youtu.be/' + id), ''), btn('Next song', next, 'hot'));
+}
+
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player('player', {width:'100%', height:'100%', playerVars:{rel:0, playsinline:1},
+    events:{ onReady: () => ready = true,
+             onStateChange: e => { if (e.data === 0) next() },
+             onError: blocked }});
+};
+
+$('#form').onsubmit = e => { e.preventDefault(); search() };
+$('#skip').onclick = next;
+$('#pause').onclick = () => { if (now && ready) player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo() };
+$('#restart').onclick = () => { if (now && ready) { player.seekTo(0); player.playVideo(); cover() } };
+$('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('#stage').requestFullscreen();
+render();
+queue.length ? cover(el('b', {textContent:`${queue.length} song(s) reserved`}), btn('▶ Start', next, 'hot')) : idle();
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body></html>
