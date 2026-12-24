@@ -6,7 +6,7 @@
 *{box-sizing:border-box;margin:0}
 body{font:15px system-ui,sans-serif;background:#120b24;color:#f4f0ff;height:100vh;display:grid;grid-template-columns:320px 1fr;overflow:hidden}
 aside{background:#1c1235;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:0}
-main{padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
+main{padding:8px 10px;display:flex;flex-direction:column;gap:7px;min-width:0;min-height:0}
 h1{font-size:18px;color:#ff5fa8}
 h2{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#b7a9d9}
 input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid #43306e;background:#120b24;color:inherit;font:inherit}
@@ -28,7 +28,7 @@ button.hot{background:#e0357f}
 #cover b{font-size:clamp(22px,3.5vw,44px)}
 #cover[hidden]{display:none}
 #stage:fullscreen{border-radius:0}
-#queue{flex:none;height:16vh;min-height:100px;overflow-y:auto;padding-right:4px}
+#queue{flex:none;height:11vh;min-height:84px;overflow-y:auto;padding-right:4px}
 .item{flex-shrink:0}
 #results .item{gap:8px}
 #results .item img{width:76px;height:43px}
@@ -39,6 +39,7 @@ button.hot{background:#e0357f}
 .num{font-size:20px;font-weight:700;color:#ff5fa8;width:28px;text-align:center}
 @media(max-width:760px){body{grid-template-columns:1fr;height:auto;overflow:auto}#results{max-height:50vh}#stage{aspect-ratio:16/9;flex:none}}
 #score{font-size:clamp(90px,16vw,220px) !important;line-height:1;color:#ffd84d;font-variant-numeric:tabular-nums}
+main>.row button{padding:5px 10px}
 header{text-align:center;display:flex;flex-direction:column;gap:6px}
 .logos{display:flex;justify-content:center;align-items:center;gap:10px}
 .logos img{width:84px;height:84px;border-radius:50%;}
@@ -194,6 +195,7 @@ function next(auto){
   const tick = () => { count.textContent = `Starting in ${left}…`; if (left-- <= 0) start() };
   cover(el('div', {textContent:'Next up'}), el('b', {textContent:song.title}),
         el('div', {textContent:song.singer ? '🎤 ' + song.singer : ''}), count, btn('▶ Start now', start, 'hot'));
+  if (auto === true && ready) return start();
   tick(); timer = setInterval(tick, 1000);
 }
 
@@ -202,19 +204,17 @@ function score(){
   if (!now) return;
   const song = now, final = 85 + Math.floor(Math.random() * 16);   // 85 to 100
   now = null; render();
-  const num = el('b', {id:'score', textContent:'0'}), msg = el('b'), count = el('div', {textContent:' '});
+  const num = el('b', {id:'score', textContent:'0'}), msg = el('b');
   cover(el('div', {textContent:song.singer ? `🎤 ${song.singer}, your score is` : 'Your score is'}), num, msg,
-        el('div', {textContent:song.title}), count, btn(queue.length ? '▶ Next song' : 'Done', next, 'hot'));
+        el('div', {textContent:song.title}), btn(queue.length ? '▶ Next song' : 'Done', () => { tune.pause(); next(true) }, 'hot'));
   tune.currentTime = 0; tune.play().catch(() => {});
   let shown = 0, left = 3, ticks = 0;
   timer = setInterval(() => {            // next() clears this timer
     if (shown < final) {
       num.textContent = shown = Math.min(final, shown + 2);
-      if (shown === final) count.textContent = `${queue.length ? 'Next song' : 'Closing'} in ${left}…`;
       if (shown === final) msg.textContent = final === 100 ? 'PERFECT! 🏆' : final >= 95 ? 'SUPERSTAR! 🌟' : final >= 90 ? 'GALING! 👏' : 'NICE ONE! 🎉';
     } else if (++ticks % 25 === 0) {     // one second = 25 ticks
       if (--left <= 0) return next(true);
-      count.textContent = `${queue.length ? 'Next song' : 'Closing'} in ${left}…`;
     }
   }, 40);
 }
