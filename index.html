@@ -50,6 +50,18 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
 #qr{background:#fff;padding:14px;border-radius:10px;width:260px;height:260px}
 #qr svg{width:100%;height:100%;display:block}
 #plink{color:#ff8fc2;font-size:12px;word-break:break-all}
+.idle{animation:float 3s ease-in-out infinite}
+.idle span{background:linear-gradient(100deg,#f4f0ff 20%,#ff5fa8 40%,#ffd84d 50%,#ff5fa8 60%,#f4f0ff 80%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 3.5s linear infinite;filter:drop-shadow(0 0 12px rgba(255,95,168,.55))}
+.idle i{font-style:normal;display:inline-block;animation:dance 1.2s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-10px) scale(1.04)}}
+@keyframes shine{from{background-position:100% 0}to{background-position:-150% 0}}
+@keyframes dance{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(14deg) translateY(-8px)}}
+aside{position:relative;isolation:isolate;overflow:hidden}
+aside::before,aside::after{content:'';position:absolute;inset:-30%;z-index:-1;pointer-events:none;will-change:transform,opacity}
+aside::before{background:radial-gradient(circle at 28% 25%,rgba(255,95,168,.38),transparent 22%),radial-gradient(circle at 72% 62%,rgba(90,140,255,.34),transparent 24%),radial-gradient(circle at 35% 82%,rgba(255,216,77,.20),transparent 18%);animation:drift 11s ease-in-out infinite alternate}
+aside::after{background:radial-gradient(circle at 72% 22%,rgba(160,90,255,.38),transparent 22%),radial-gradient(circle at 25% 55%,rgba(60,220,210,.24),transparent 20%),radial-gradient(circle at 68% 85%,rgba(255,95,168,.30),transparent 22%);animation:drift2 14s ease-in-out infinite alternate}
+@keyframes drift{0%{transform:translate(-8%,-6%) scale(1);opacity:.5}50%{opacity:1}100%{transform:translate(9%,8%) scale(1.15);opacity:.65}}
+@keyframes drift2{0%{transform:translate(9%,5%) rotate(-8deg);opacity:1}50%{opacity:.45}100%{transform:translate(-9%,-7%) rotate(10deg);opacity:.9}}
 </style></head><body>
 <aside>
   <header>
@@ -2517,7 +2529,7 @@ function render(){
 }
 
 function cover(...kids){ const c = $('#cover'); c.hidden = !kids.length; c.replaceChildren(...kids) }
-function idle(){ cover(el('b', {textContent:'Reserve a song to start 🎶'})) }
+function idle(){ cover(el('b', {className:'idle'}, el('span', {textContent:'Reserve a song to start'}), el('i', {textContent:' 🎶'}))) }
 
 // ---- phones ----
 const BROKER = window.BROKER || 'wss://broker.emqx.io:8084/mqtt';
