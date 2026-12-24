@@ -92,7 +92,8 @@ aside::after{background:radial-gradient(circle at 72% 22%,rgba(160,90,255,.38),t
     <button id="pause">⏯ Play/Pause</button>
     <button id="restart">⏮ Restart</button>
     <button id="skip">⏭ Skip</button>
-    <button id="full">⛶ Full screen</button>
+    <button id="full">⛶ Video only</button>
+    <button id="sitefull" class="hot">⛶ Full screen</button>
   </div>
   <h2 id="qhead">Reserved songs</h2>
   <div class="list" id="queue"></div>
@@ -2652,7 +2653,9 @@ $('#form').onsubmit = e => { e.preventDefault(); search() };
 $('#skip').onclick = next;
 $('#pause').onclick = () => { if (now && ready) player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo() };
 $('#restart').onclick = () => { if (now && ready) { player.seekTo(0); player.playVideo(); cover() } };
-$('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('#stage').requestFullscreen();
+$('#full').onclick = () => document.fullscreenElement === $('#stage') ? document.exitFullscreen() : $('#stage').requestFullscreen();
+$('#sitefull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+document.addEventListener('fullscreenchange', () => $('#sitefull').textContent = document.fullscreenElement ? '✕ Exit full screen' : '⛶ Full screen');
 render();
 if (code) hostPhones();
 queue.length ? cover(el('b', {textContent:`${queue.length} song(s) reserved`}), btn('▶ Start', next, 'hot')) : idle();
