@@ -28,8 +28,11 @@ button.hot{background:#e0357f}
 #cover b{font-size:clamp(22px,3.5vw,44px)}
 #cover[hidden]{display:none}
 #stage:fullscreen{border-radius:0}
-#queue{flex:none;height:25vh;overflow-y:auto;padding-right:4px}
+#queue{flex:none;height:16vh;min-height:100px;overflow-y:auto;padding-right:4px}
 .item{flex-shrink:0}
+#queue .item{padding:4px 8px}
+#queue .item img{width:64px;height:36px}
+#queue button{padding:5px 10px}
 .num{font-size:20px;font-weight:700;color:#ff5fa8;width:28px;text-align:center}
 @media(max-width:760px){body{grid-template-columns:1fr;height:auto;overflow:auto}#results{max-height:50vh}#stage{aspect-ratio:16/9;flex:none}}
 #score{font-size:clamp(90px,16vw,220px) !important;line-height:1;color:#ffd84d;font-variant-numeric:tabular-nums}
