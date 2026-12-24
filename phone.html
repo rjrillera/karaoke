@@ -22,6 +22,7 @@ button:disabled{opacity:.5}
 </style></head><body>
 <h1>🎤 RILLERAOKE: KEEP IT RILL!</h1>
 <div id="status">Connecting…</div>
+<div class="row"><button id="pause" type="button" style="flex:1">⏯ Play / Pause</button><button id="skip" type="button" style="flex:1">⏭ Skip</button></div>
 <input id="singer" placeholder="Your name" maxlength="40">
 <form id="form" class="row"><input id="q" placeholder="Song, artist, or YouTube link" maxlength="200"><button class="hot">Search</button></form>
 <div class="row" id="chips"></div>
@@ -99,6 +100,7 @@ function search(){
 function receive(m){
   if (m.type !== 'queue') clearTimeout(searching);
   if (m.type === 'error') say('Search failed: ' + m.message);
+  if (m.type === 'note') say(m.text);
   if (m.type === 'reserved') say('Reserved: ' + m.title);
   if (m.type === 'results') {
     say(m.items.length ? '' : 'No results.');
@@ -121,6 +123,9 @@ function receive(m){
   }
 }
 $('#form').onsubmit = e => { e.preventDefault(); document.activeElement.blur(); search() };
+function control(type){ if (!alive()) { check(); return say('Not connected yet.') } send({type}) }
+$('#pause').onclick = () => control('pause');
+$('#skip').onclick = () => { if (confirm('Skip the current song?')) control('skip') };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && chan) check() });
 connect();
 </script>

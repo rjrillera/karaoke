@@ -2544,6 +2544,7 @@ async function channel(secret){
 }
 function rand(n){ return Array.from(crypto.getRandomValues(new Uint8Array(n)), v => 'abcdefghjkmnpqrstuvwxyz23456789'[v % 31]).join('') }
 const seen = new Map(), busy = new Set();
+let skipped = 0;
 let bus = null, chan = null, starting = false, code = load('code', '');
 const text = (v, n) => String(v ?? '').slice(0, n);
 async function send(to, msg){ if (bus?.connected) bus.publish(chan.topic + '/' + to, await chan.seal(msg)) }
@@ -2553,6 +2554,15 @@ async function fromPhone(m){
   if (!/^[a-z0-9]{8}$/.test(from)) return;
   const fresh = !seen.has(from); seen.set(from, Date.now()); if (fresh) phoneStatus();
   if (m.type === 'hello') sendQueue('p/' + from);
+  if (m.type === 'pause') {
+    const ok = now && ready;
+    if (ok) $('#pause').onclick();
+    send('p/' + from, {type:'note', text: ok ? 'Play/Pause sent' : 'Nothing is playing.'});
+  }
+  if (m.type === 'skip' && Date.now() - skipped > 2000) {   // two phones tapping together skip only one song
+    skipped = Date.now(); next();
+    send('p/' + from, {type:'note', text:'Skipped'});
+  }
   if (m.type === 'search') {
     const q = text(m.q, 200).trim(), src = ['Sing King','KaraFun'].includes(m.source) ? m.source : '';
     if (!q || busy.has(from)) return;
