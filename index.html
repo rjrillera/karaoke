@@ -2622,15 +2622,17 @@ function score(){
   const num = el('b', {id:'score', textContent:'0'}), msg = el('b');
   cover(el('div', {textContent:song.singer ? `🎤 ${song.singer}, your score is` : 'Your score is'}), num, msg,
         el('div', {textContent:song.title}), btn(queue.length ? '▶ Next song' : 'Done', () => { tune.pause(); next(true) }, 'hot'));
-  tune.currentTime = 0; tune.play().catch(() => {});
-  let shown = 0, left = 3, ticks = 0;
+  let silent = false;                  // true if the browser blocks the sound
+  tune.currentTime = 0; tune.play().catch(() => silent = true);
+  let shown = 0, ticks = 0;
   timer = setInterval(() => {            // next() clears this timer
     if (shown < final) {
       num.textContent = shown = Math.min(final, shown + 2);
       if (shown === final) msg.textContent = final === 100 ? 'PERFECT! 🏆' : final >= 95 ? 'SUPERSTAR! 🌟' : final >= 90 ? 'GALING! 👏' : 'NICE ONE! 🎉';
-    } else if (++ticks % 25 === 0) {     // one second = 25 ticks
-      if (--left <= 0) return next(true);
+    } else if (tune.ended || (silent && ticks >= 75) || ticks >= 375) {
+      return next(true);                 // waits for the score sound to finish
     }
+    if (shown >= final) ticks++;
   }, 40);
 }
 
